@@ -94,7 +94,7 @@ assert.deepEqual(run('tape 1 1 0\nA 1 -> 1 > S A').end, { kind: 'stuck', state: 
 
 // the examples
 const SPECTRE = 'LSLRLRRLRLRLSRLRLLR';
-assert.deepEqual(Object.keys(EXAMPLES), ['A ring', 'Spectre 57 with a lap counter', 'Terdragon from a ternary counter', 'A word forwards, then backwards']);
+assert.deepEqual(Object.keys(EXAMPLES), ['A ring', 'Spectre 57 with a lap counter', 'Spectre 57 from a call stack', 'Terdragon from a ternary counter', 'A word forwards, then backwards']);
 {
   // six gentle left turns close a ring; one state; the counter is used up
   const m = run(EXAMPLES['A ring']);
@@ -112,6 +112,19 @@ assert.deepEqual(Object.keys(EXAMPLES), ['A ring', 'Spectre 57 with a lap counte
   assert.equal(m.steps, 58);
   // one more 1 on the tape, one more lap
   assert.equal(run(EXAMPLES['Spectre 57 with a lap counter'].replace('tape 1 1 1', 'tape 1 1 1 1')).word, SPECTRE.repeat(4));
+}
+{
+  // the 57 from a call stack: the same ring from its second letter, in pieces drawn forwards, backwards and mirrored
+  const text = EXAMPLES['Spectre 57 from a call stack'];
+  const m = run(text);
+  const third = SPECTRE.slice(1) + SPECTRE[0];
+  assert.deepEqual(m.end, { kind: 'halt' });
+  assert.equal(m.word, third.repeat(3)); assert.ok(m.path.closed);
+  assert.equal(m.prog.states.length, 8); assert.equal(m.prog.rows.length, 26);
+  // the stack is never more than three pieces deep and starts on the last lap; the tape ends clear
+  assert.equal(m.hi, 2); assert.equal(m.lo, -3);
+  assert.equal(tape(m).replace(/[_ ]/g, ''), '');
+  assert.equal(run(text.replace('tape 1 1 [1]', 'tape 1 1 1 [1]')).word, third.repeat(4));
 }
 {
   // the terdragon: turn n is L when the lowest digit of n in base 3 that is not 0 is a 1, R when it is a 2
@@ -293,4 +306,5 @@ assert.deepEqual(Object.keys(EXAMPLES), ['A ring', 'Spectre 57 with a lap counte
   }
 }
 
+require('./tools/test.js');
 console.log('ok');

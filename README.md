@@ -52,6 +52,22 @@ back 0 -> 0 < . back   # to the lowest digit
 back _ -> _ > . add
 ```
 
+## Spectre circuits
+
+`tools/` writes machines for circuits of the Spectre hexagon tiling (rule 023468, combination 140000001) and checks each one against the circuit's turn word.
+
+`stack.js` takes a circuit cut into pieces, as the Spectre project writes it for hexturtle, and makes a machine that keeps a call stack on the tape. A cell of the stack names a piece, the item of it drawn last, and whether the piece is being drawn forwards, backwards or mirrored. The machine has a row for each item of each piece in each way the piece is drawn: 26 rows for the example in the menu, 452 for the circuit of 3,090 tiles.
+
+`address.js` writes the address machine: 97 states and 1,125 rows that draw any closed strand of the combination. The tape is the address of a tile on the strand, and the machine rewrites it into the address of the next tile until it is back where it started. For the circuit of 57 tiles:
+
+```
+tape =>5 [>5] $ Psi.5 =5 Psi.5 =5 Phi.0 =0 Pi.6 =6 Gamma.0 =0
+```
+
+Each `Psi.0 =0` put after the `$` draws the next circuit of the chain: 447 tiles, then 3,090, 21,705 and 153,327.
+
+`node tools/check.js` prints the sizes of the machines. `node tools/links.js` writes `tools/out/links.html`, a page of links that open each machine here.
+
 ## Files
 
 - `hexmachine.js`: the format, the machine, and the walk. No DOM; also loads in Node.
@@ -59,7 +75,4 @@ back _ -> _ > . add
 - `view.js`: the camera, which hexagons are in sight, and the mouse, touch and keys that move the camera. The same file as in hexturtle.
 - `app.js`: the page.
 - `test.js`: `node test.js`.
-
-## Not here yet
-
-The Spectre address machine: a tape machine that walks the hexagon tiling by rewriting a tile's address.
+- `tools/`: the Spectre machines. `data/` holds the circuits' words and breakdowns and the tiling's tables; the two `dump-*.ts` scripts wrote them from the Spectre project.

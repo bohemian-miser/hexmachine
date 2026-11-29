@@ -18,6 +18,41 @@ s1 _ -> _ - . halt
 ${[...SPECTRE].slice(1).map((c, i) => `s${i + 2} * -> * - ${c} s${i === 17 ? 1 : i + 3}`).join('\n')}
 `;
 
+  // tools/stack.js wrote this from the breakdown in its first lines
+  const stack = `# Spectre 57 from its pieces, on a stack.
+# A = B C ~B   B = S C R C'   C = LRL
+# The cell B2' is item 2 of B, backwards.
+tape 1 1 [1]
+start ret
+
+ret 1 -> 1 - . A
+ret _ -> _ - . halt
+ret * -> _ < . ret
+A * -> A0 > . B
+ret A0 -> A1 > . C
+ret A1 -> A2 > . ~B
+B * -> B0 - S ret
+ret B0 -> B1 > . C
+ret B1 -> B2 - R ret
+ret B2 -> B3 > . C'
+C * -> C0 - L ret
+ret C0 -> C1 - R ret
+ret C1 -> C2 - L ret
+~B * -> ~B0 - S ret
+ret ~B0 -> ~B1 > . ~C
+ret ~B1 -> ~B2 - L ret
+ret ~B2 -> ~B3 > . ~C'
+C' * -> C2' - R ret
+ret C1' -> C0' - R ret
+ret C2' -> C1' - L ret
+~C * -> ~C0 - R ret
+ret ~C0 -> ~C1 - L ret
+ret ~C1 -> ~C2 - R ret
+~C' * -> ~C2' - L ret
+ret ~C1' -> ~C0' - L ret
+ret ~C2' -> ~C1' - R ret
+`;
+
   const terdragon = `# Terdragon. The tape counts in base 3,
 # lowest digit first. After adding one, the
 # lowest digit that is not 0 gives the turn.
@@ -50,7 +85,7 @@ back R -> R < L back
 back _ -> _ - . halt
 `;
 
-  const api = { 'A ring': ring, 'Spectre 57 with a lap counter': spectre, 'Terdragon from a ternary counter': terdragon, 'A word forwards, then backwards': there };
+  const api = { 'A ring': ring, 'Spectre 57 with a lap counter': spectre, 'Spectre 57 from a call stack': stack, 'Terdragon from a ternary counter': terdragon, 'A word forwards, then backwards': there };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.hexmachineExamples = api;
 })(typeof self !== 'undefined' ? self : this);
