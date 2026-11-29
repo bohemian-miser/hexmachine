@@ -6,6 +6,8 @@ Open `index.html` in a browser; there is no build step. `Copy link` puts the pro
 
 `Step` takes one machine step, whether or not it draws. The strip under the buttons is the tape around the head, with the state beside it, and the row that just fired is marked in the program. Hexagons are coloured by the state that drew them. `open drawing in hexturtle` opens the turns as a hexturtle program, for drawings of up to 20,000 hexagons.
 
+Scroll or pinch to zoom the drawing about the cursor, and drag to move it. `+`, `−` and `⤢` in the corner zoom and fit; so do the keys `+`, `-` and `0` when the drawing has focus. `◎` keeps the turtle in sight as it moves. A new program, an example or a link shows the whole drawing; editing the program leaves the view where you put it. Hexagons under 3 pixels across, or more than 6,000 in sight, are drawn as pixels rather than shapes.
+
 ## Format
 
 A machine has a state, a tape of symbols that goes on for ever both ways, and a head on the tape. Each row of the table is one step:
@@ -54,6 +56,7 @@ back _ -> _ > . add
 
 - `hexmachine.js`: the format, the machine, and the walk. No DOM; also loads in Node.
 - `examples.js`: the programs in the Examples menu.
+- `view.js`: the camera, which hexagons are in sight, and the mouse, touch and keys that move the camera. The same file as in hexturtle.
 - `app.js`: the page.
 - `test.js`: `node test.js`.
 
