@@ -6,6 +6,10 @@ Open `index.html` in a browser; there is no build step. `Copy link` puts the pro
 
 `Step` takes one machine step, whether or not it draws. The strip under the buttons is the tape around the head, with the state beside it, and the row that just fired is marked in the program. Hexagons are coloured by the state that drew them. `open drawing in hexturtle` opens the turns as a hexturtle program, for drawings of up to 20,000 hexagons.
 
+The program is coloured as it is typed. States are filled, symbols are outlined, and moves are bare letters: blue for left, orange for right, deeper for the sharper turn. A state or a symbol keeps its colour for as long as it is in the program, and has the same one in the tape strip, the graph and the drawing. The line the parser stops at is marked, and a word that cannot stand where it is is underlined.
+
+Under the tape is the graph of the states. Rows between the same two states share an edge, labelled with each row's `read → write move draw`; more than four rows show as a count. The start state has an arrow into it and `halt` a double outline. The state the machine is in and the edge it just took stand out. Pointing at a node or an edge marks its rows in the program and clicking scrolls to them; pointing at a row marks its edge. The graph zooms and moves as the drawing does; `⤢` fits it and `▣` puts it over the drawing. A machine of more than 24 states or 48 edges is drawn without labels, and an edge's rows show when it is pointed at. A machine of more than 500 states is not drawn. While the program does not parse, the graph is the last one that did, dimmed.
+
 Scroll or pinch to zoom the drawing about the cursor, and drag to move it. `+`, `−` and `⤢` in the corner zoom and fit; so do the keys `+`, `-` and `0` when the drawing has focus. `◎` keeps the turtle in sight as it moves. A new program, an example or a link shows the whole drawing; editing the program leaves the view where you put it. Hexagons under 3 pixels across, or more than 6,000 in sight, are drawn as pixels rather than shapes.
 
 ## Format
@@ -94,6 +98,8 @@ start rd
 - `link.js`: a program as the end of a link, and back.
 - `examples.js`: the programs in the Examples menu. `spectre-rows.js` holds the rows of the three address machines.
 - `view.js`: the camera, which hexagons are in sight, and the mouse, touch and keys that move the camera. The same file as in hexturtle.
+- `graph.js`: the words of a line for colouring, the three palettes, a program as a graph, and the graph's layout. No DOM.
+- `graphview.js`: the graph on its canvas.
 - `app.js`: the page.
 - `test.js`: `node test.js`.
 - `tools/`: the Spectre machines. `data/` holds the circuits' words and breakdowns, the tiling's tables and each type's pairings; the `dump-*` scripts wrote them from the Spectre project.

@@ -1,22 +1,25 @@
-/* The page: program box, tape, canvas, playback, links. */
+/* The page: program box and its colours, tape, graph, canvas, playback, links. */
 (function () {
   const { parse, machine, stateName, walk, distinct, wordOf, CAPS } = hexmachine;
   const { plain, pack, unpack } = hexmachineLink;
   const { pixel, blend, fillHexagon } = hexview;
+  const { tokens, assign, STATES, HALT, SYMBOLS, MOVE } = hexmachineGraph;
   const EXAMPLES = hexmachineExamples;
   const HEXTURTLE = 'https://bohemian-miser.github.io/hexturtle/';
   const $ = (id) => document.getElementById(id);
   const box = $('program'), mirror = $('mirror'), canvas = $('view'), ctx = canvas.getContext('2d'), cells = $('cells');
-  const COLOURS = ['#2f9e6e', '#d9822b', '#4a78d0', '#c2478a', '#8a6fd1', '#3aa7b8', '#b8a12e', '#d2553f'];
+  const graphBox = $('graph'), graphHome = graphBox.nextElementSibling;
   const S3 = Math.sqrt(3);
   const FILL = 0.45;      // how strongly a hexagon is coloured
   const VECTOR = 6000;    // at most this many hexagons are drawn as shapes; more are drawn by setting pixels
 
   let run = null;      // { prog, m: the machine once it has stopped, path: walk(), distinct, n: hexagons drawn,
-                       //   index: hexview.index() of the path, tint: which of COLOURS each hexagon has }
+                       //   index: hexview.index() of the path, tint: which of STATES each hexagon has }
   let t = 0;           // machine steps shown
   let job = 0;         // counts compiles, so a machine still running for an older program gives up
   let marked = -1;     // the row marked in the box
+  let drawn = null;    // the program the graph shows, and `current` if the box still holds it
+  let current = false;
   let tapeFrom = 0;    // the cell at the left of the tape strip
   let cellWidth = 24;  // of the tape strip, in pixels
   let followed = -1;   // where the turtle was when the view last followed it
@@ -35,9 +38,122 @@
 
   const view = hexview.attach(canvas, { draw, controls: $('zoom') });
 
+  // The colours. graph.js has the palettes; these say which colour of each a name has, and the stylesheet
+  // gives every colour a class, so the program, the tape and the status line are coloured by class.
+  let stateOf = new Map(), symbolOf = new Map(), blank = '_';
+  const dark = matchMedia('(prefers-color-scheme: dark)'), mode = () => (dark.matches ? 'dark' : 'light');
+  const MOVE_CLASS = { '<': 'm-left', '>': 'm-right', '-': 'm-stay', L: 't-left2', l: 't-left1', S: 't-none', r: 't-right1', R: 't-right2' };
+  {
+    const rules = (mode) => [
+      `.hl{background:${HALT[mode].fill};color:${HALT[mode].ink};box-shadow:0 0 0 1px ${HALT[mode].fill}}`,
+      ...SYMBOLS[mode].map((c, i) => `.y${i}{color:${c.ink};outline:1px ${c.dashed ? 'dashed' : 'solid'} ${c.line}}`),
+      ...Object.entries(MOVE[mode]).map(([letter, c]) => `.${MOVE_CLASS[letter]}{color:${c}}`),
+    ].join('\n');
+    const sheet = document.createElement('style');
+    sheet.textContent = `${STATES.map((c, i) => `.s${i}{background:${c.fill};color:${c.ink};box-shadow:0 0 0 1px ${c.fill}}`).join('\n')}\n${rules('light')}\n@media (prefers-color-scheme: dark){${rules('dark')}}`;
+    document.head.append(sheet);
+  }
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const stateClass = (name) => (name === 'halt' ? 'st hl' : `st s${stateOf.get(name) ?? 0}`);
+  const symbolClass = (name) => (name === '*' ? 'an' : name === blank ? 'y yb' : `y y${symbolOf.get(name) ?? 0}`);
+  const chip = (cls, text) => { const el = document.createElement('span'); el.className = cls; el.textContent = text; return el; };
+
+  const graphView = hexmachineGraphView.attach($('graphview'), {
+    controls: $('gzoom'),
+    paint: {
+      state: (name) => STATES[stateOf.get(name) ?? 0],
+      halt: () => HALT[mode()],
+      symbol: (name) => (name === blank ? { ink: css('--muted'), line: css('--line'), dashed: true } : SYMBOLS[mode()][symbolOf.get(name) ?? 0]),
+      move: (letter) => MOVE[mode()][letter] || css('--muted'),
+      panel: () => css('--panel'), fg: () => css('--fg'), muted: () => css('--muted'), line: () => css('--line'),
+    },
+    hover: (rows) => { marks.hover = rows && current ? rows.map((r) => drawn.rows[r].line) : []; remark(); },
+    pick: (rows) => { if (current && rows.length) bring(drawn.rows[rows[0]].line); },
+  });
+
+  // The program again in the mirror, a div for each line, in colour; the box's own letters are transparent.
+  let shown = [];   // the lines the mirror shows
+  const marks = { fired: -1, hover: [], error: [] }, markedLines = [];   // lines of the program, from 1
+  const read = new Map();
+  const wordsOf = (line) => {
+    let t = read.get(line);
+    if (!t) { if (read.size > 20000) read.clear(); read.set(line, t = tokens(line)); }
+    return t;
+  };
+  const escape = (text) => text.replace(/[&<]/g, (c) => (c === '&' ? '&amp;' : '&lt;'));
+  const KIND = { keyword: 'kw', arrow: 'ar', comment: 'cm', any: 'an', extra: '' };
+  function lineHTML(line) {
+    let out = '', at = 0;
+    for (const w of wordsOf(line)) {
+      const cls = w.kind === 'state' || w.kind === 'halt' ? stateClass(w.text) : w.kind === 'symbol' ? symbolClass(w.text)
+        : w.kind === 'move' || w.kind === 'turn' ? (w.text === '.' ? 'an' : `mv ${MOVE_CLASS[w.text] || ''}`) : KIND[w.kind];
+      out += `${escape(line.slice(at, w.from))}<span class="${cls}${w.bad ? ' bad' : ''}">${escape(w.text)}</span>`;
+      at = w.to;
+    }
+    return `<div>${out + escape(line.slice(at)) || '<br>'}</div>`;
+  }
+
+  /** Gives every state and symbol in the box, and in the graph, its colour. True if a name's colour changed. */
+  function colour(lines) {
+    const states = [], symbols = [], was = blank;
+    blank = '_';
+    for (const line of lines) {
+      const words = wordsOf(line);
+      if (words.length > 1 && words[0].kind === 'keyword' && words[0].text === 'blank' && words[1].kind === 'symbol') blank = words[1].text;
+      for (const w of words) if (w.kind === 'state') states.push(w.text); else if (w.kind === 'symbol') symbols.push(w.text);
+    }
+    if (drawn) { states.push(...drawn.states); symbols.push(...drawn.symbols); }
+    stateOf = assign(stateOf, states, STATES.length);
+    symbolOf = assign(symbolOf, symbols, SYMBOLS.light.length);
+    return blank !== was;
+  }
+
+  /** Colours the program in the box. After typing, only the lines that changed are written again. */
+  function paintText(all) {
+    const lines = box.value.split('\n');
+    if (colour(lines) || all) mirror.innerHTML = lines.map(lineHTML).join('');
+    else {
+      let a = 0, b = 0;
+      const most = Math.min(lines.length, shown.length);
+      while (a < most && lines[a] === shown[a]) a++;
+      while (b < most - a && lines[lines.length - 1 - b] === shown[shown.length - 1 - b]) b++;
+      for (let i = shown.length - b - a; i > 0; i--) mirror.children[a].remove();
+      const html = lines.slice(a, lines.length - b).map(lineHTML).join('');
+      if (a) mirror.children[a - 1].insertAdjacentHTML('afterend', html); else mirror.insertAdjacentHTML('afterbegin', html);
+    }
+    shown = lines;
+    placeMirror();
+    remark();
+  }
+
+  /** Marks the lines of `marks` in the mirror: the row that fired, those pointed at in the graph, those with a mistake. */
+  function remark() {
+    for (const el of markedLines.splice(0)) el.className = '';
+    const add = (line, cls) => { const el = mirror.children[line - 1]; if (el) { el.classList.add(cls); markedLines.push(el); } };
+    if (marks.fired > 0) add(marks.fired, 'fired');
+    for (const line of marks.hover) add(line, 'hover');
+    for (const line of marks.error) add(line, 'error');
+  }
+
+  /** Scrolls the box, if it must, so a line of the program is in sight. */
+  function bring(line) {
+    const el = mirror.children[line - 1];
+    if (!el) return;
+    if (el.offsetTop < box.scrollTop || el.offsetTop + el.offsetHeight > box.scrollTop + box.clientHeight) box.scrollTop = Math.max(0, el.offsetTop - box.clientHeight / 3);
+  }
+
+  /** The line of the program at a height of the window, from 1, or 0. */
+  function lineAt(y) {
+    const top = y - mirror.getBoundingClientRect().top + mirror.scrollTop, rows = mirror.children;
+    let lo = 0, hi = rows.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (rows[mid].offsetTop <= top) lo = mid; else hi = mid - 1; }
+    return rows.length && top >= rows[lo].offsetTop && top < rows[lo].offsetTop + rows[lo].offsetHeight ? lo + 1 : 0;
+  }
+
   function setProgram(text) {
     box.value = text;
-    mirror.textContent = text + '\n';
+    stateOf = new Map(); symbolOf = new Map(); drawn = null; current = false;
+    paintText(true);
   }
 
   function stop() {
@@ -55,11 +171,24 @@
     try {
       m = machine(parse(box.value));
       $('error').textContent = '';
+      marks.error = [];
     } catch (err) {
+      // the graph stays as it was, dimmed
       $('error').textContent = err.message;
+      const lines = /^lines? (\d+)(?: and (\d+))?/.exec(err.message);
+      marks.error = lines ? lines.slice(1).filter(Boolean).map(Number) : [];
+      current = false;
+      graphBox.classList.toggle('stale', !!drawn);
+      remark();
       view.draw();
       return;
     }
+    drawn = m.prog; current = true;
+    graphBox.classList.remove('stale');
+    rowsOn = new Map();
+    drawn.rows.forEach((r, i) => { if (!rowsOn.has(r.line)) rowsOn.set(r.line, []); rowsOn.get(r.line).push(i); });
+    if (colour(shown)) paintText(true); else remark();
+    graphView.show(drawn, !!refit);
     // the whole run, a piece at a time so the page stays live
     const more = () => {
       if (mine !== job) return;
@@ -70,7 +199,7 @@
       }
       const path = walk(m.turns, m.hexagons);
       const n = m.hexagons, tint = new Uint8Array(n);
-      for (let i = 0; i < n; i++) tint[i] = m.by[i] % COLOURS.length;
+      for (let i = 0; i < n; i++) tint[i] = stateOf.get(m.prog.states[m.by[i]]) ?? 0;
       run = { prog: m.prog, m, path, distinct: distinct(path, n), n, index: hexview.index(path.q, path.r, n), tint };
       view.frame(hexview.bounds(path.q, path.r, n + 1), refit);
       t = m.steps;
@@ -88,7 +217,7 @@
     probe.textContent = prog.symbols.reduce((a, b) => (b.length > a.length ? b : a));
     cells.replaceChildren(probe);
     cellWidth = Math.ceil(probe.getBoundingClientRect().width) + 14;
-    $('state').lastChild.style.minWidth = Math.max(4, ...prog.states.map((s) => s.length)) + 'ch';
+    $('state').style.minWidth = Math.max(4, ...prog.states.map((s) => s.length)) + 1 + 'ch';
     tapeFrom = -prog.head - 1;
     const link = $('turtle');
     link.hidden = n === 0 || n > 20000;
@@ -122,6 +251,7 @@
       $('status').textContent = '';
       $('tape').hidden = $('turtle').hidden = true;
       markRow(-1);
+      graphView.light(-1, -1);
       return;
     }
     const { m, n, tint } = run, now = m.at(t), upTo = now.drawn;
@@ -140,7 +270,7 @@
       ctx.globalAlpha = FILL;
       for (let j = 0; j < count; j++) {
         const i = vis[j];
-        ctx.fillStyle = COLOURS[tint[i]];
+        ctx.fillStyle = STATES[tint[i]].fill;
         ctx.beginPath();
         hexPath(ctx, px(i), py(i), k);
         ctx.fill();
@@ -184,9 +314,9 @@
       // state's colour, down to one pixel a hexagon.
       const { img, data } = pixels = pixelsFor(canvas, pixels);
       data.fill(pixel(bg));
-      const big = k > 3, ink = pixel(css.getPropertyValue('--path')), plain = COLOURS.map((c) => pixel(c));
+      const big = k > 3, ink = pixel(css.getPropertyValue('--path')), plain = STATES.map((c) => pixel(c.fill));
       if (big) {
-        const flat = COLOURS.map((c) => blend(c, bg, FILL));
+        const flat = STATES.map((c) => blend(c.fill, bg, FILL));
         for (let j = 0; j < count; j++) fillHexagon(data, w, h, px(vis[j]), py(vis[j]), k, flat[tint[vis[j]]]);
       }
       // the strand's pixels: along the straight line from the edge it comes in by towards the edge it leaves by.
@@ -220,27 +350,27 @@
 
     showTape(now);
     markRow(now.row);
+    graphView.light(now.state, now.row);
     const of = (shown, all, what) => `${shown < all ? shown.toLocaleString() + ' of ' : ''}${all.toLocaleString()} ${what}`;
-    const end = m.end.kind === 'halt' ? 'halted' : m.end.kind === 'stuck' ? `no row for (${m.end.state}, ${m.end.symbol})` : `stopped at the cap of ${CAPS[m.end.what].toLocaleString()} ${m.end.what}`;
-    $('status').textContent = [of(t, m.steps, 'steps'), of(upTo, n, 'hexagons'), `${run.distinct.toLocaleString()} distinct`, `${(m.hi - m.lo + 1).toLocaleString()} tape cells`, end,
-      ...(n ? [run.path.closed ? 'closes' : 'does not close'] : [])].join(' · ');
+    const end = m.end.kind === 'halt' ? ['halted'] : m.end.kind === 'stuck' ? ['no row for ', chip(stateClass(m.end.state), m.end.state), ' ', chip(symbolClass(m.end.symbol), m.end.symbol)] : [`stopped at the cap of ${CAPS[m.end.what].toLocaleString()} ${m.end.what}`];
+    $('status').replaceChildren(`${[of(t, m.steps, 'steps'), of(upTo, n, 'hexagons'), `${run.distinct.toLocaleString()} distinct`, `${(m.hi - m.lo + 1).toLocaleString()} tape cells`].join(' · ')} · `, ...end, n ? (run.path.closed ? ' · closes' : ' · does not close') : '');
   }
 
   /** The state, and the cells around the head. The strip moves only when the head would leave it. */
   function showTape(now) {
-    const { prog } = run, halted = now.state === prog.halt;
+    const { prog } = run;
     $('tape').hidden = false;
-    $('state').firstChild.style.background = halted ? '' : COLOURS[now.state % COLOURS.length];
-    $('state').lastChild.textContent = stateName(prog, now.state);
+    $('state').firstChild.className = stateClass(stateName(prog, now.state));
+    $('state').firstChild.textContent = stateName(prog, now.state);
     const count = Math.max(3, Math.floor(cells.clientWidth / cellWidth));
     if (now.head < tapeFrom) tapeFrom = now.head;
     if (now.head > tapeFrom + count - 1) tapeFrom = now.head - count + 1;
     const out = [];
     for (let c = tapeFrom; c < tapeFrom + count + 1; c++) {
       const x = now.read(c), cell = document.createElement('span');
-      cell.textContent = prog.symbols[x];
+      cell.append(chip(symbolClass(prog.symbols[x]), prog.symbols[x]));
       cell.style.width = cellWidth + 'px';
-      cell.className = (c === now.head ? 'head' : '') + (x === 0 ? ' blank' : '');
+      if (c === now.head) cell.className = 'head';
       out.push(cell);
     }
     cells.replaceChildren(...out);
@@ -250,17 +380,8 @@
   function markRow(index) {
     if (index === marked) return;
     marked = index;
-    for (const m of mirror.querySelectorAll('i')) m.remove();
-    if (index < 0) return;
-    placeMirror();
-    const row = run.prog.rows[index], text = mirror.firstChild, at = mirror.getBoundingClientRect(), range = document.createRange();
-    range.setStart(text, row.from);
-    range.setEnd(text, row.to);
-    for (const c of range.getClientRects()) {
-      const m = document.createElement('i');
-      m.style.cssText = `left:${c.left - at.left + mirror.scrollLeft}px;top:${c.top - at.top + mirror.scrollTop}px;width:${c.width}px;height:${c.height}px`;
-      mirror.append(m);
-    }
+    marks.fired = index < 0 ? -1 : run.prog.rows[index].line;
+    remark();
   }
 
   /** Lays the mirror over the text area of the box. */
@@ -275,8 +396,18 @@
   }
 
   box.onscroll = placeMirror;
-  // the box changed size, so its lines may wrap differently: lay the mirror and the mark out again
-  new ResizeObserver(() => { placeMirror(); const row = marked; markRow(-1); if (run) markRow(row); }).observe(box);
+  new ResizeObserver(placeMirror).observe(box);
+  // pointing at a row makes its edge stand out in the graph
+  let rowsOn = new Map(), pointed = 0;
+  const pointAt = (line) => { if (line !== pointed) { pointed = line; graphView.mark(current && rowsOn.get(line) || null); } };
+  box.addEventListener('mousemove', (e) => pointAt(lineAt(e.clientY)));
+  box.addEventListener('mouseleave', () => pointAt(0));
+  $('gbig').onclick = () => {
+    const big = graphBox.parentElement === graphHome.parentElement;
+    if (big) document.querySelector('main').append(graphBox); else graphHome.before(graphBox);
+    $('gbig').setAttribute('aria-pressed', big);
+    graphBox.scrollIntoView({ block: 'nearest' });
+  };
 
   function tick(time) {
     if (!playing || !run) return;
@@ -304,9 +435,9 @@
   for (const name of Object.keys(EXAMPLES)) $('examples').add(new Option(name, name));
   $('examples').onchange = (e) => { if (e.target.value) { setProgram(EXAMPLES[e.target.value]); compile(true); } e.target.value = ''; };
   let timer = 0;
-  box.oninput = () => { mirror.textContent = box.value + '\n'; markRow(-1); stop(); clearTimeout(timer); timer = setTimeout(compile, 250); };
+  box.oninput = () => { marked = -1; marks.fired = -1; marks.hover = []; marks.error = []; current = false; graphView.mark(null); paintText(false); stop(); clearTimeout(timer); timer = setTimeout(compile, 250); };
   window.onhashchange = load;
-  matchMedia('(prefers-color-scheme: dark)').onchange = () => view.draw();
+  dark.onchange = () => { view.draw(); graphView.draw(); };
 
   async function load() {
     let text = null;

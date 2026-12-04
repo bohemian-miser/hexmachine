@@ -16,26 +16,49 @@ aside { position: relative; padding: 14px; display: flex; flex-direction: column
 h1 { font-size: 18px; margin: 0; }
 textarea, #mirror, #tape { font: 13px/1.5 ui-monospace, monospace; }
 textarea, #mirror { padding: 8px; }
-textarea { width: 100%; flex: 1; min-height: 220px; resize: vertical; background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
-/* the program again, laid out exactly as the textarea lays it out and invisible on top of it, to mark the row that fired */
-#mirror { position: absolute; margin: 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; color: transparent; pointer-events: none; user-select: none; }
-#mirror i { position: absolute; border-radius: 2px; background: var(--accent); opacity: 0.35; }
+textarea { width: 100%; flex: 1; min-height: 170px; resize: vertical; background: var(--panel); color: transparent; caret-color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
+textarea::selection { color: transparent; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+/* the program again, laid out exactly as the textarea lays it out and on top of it, in colour: a div for each line */
+#mirror { position: absolute; margin: 0; overflow: hidden; white-space: pre-wrap; overflow-wrap: break-word; color: var(--fg); pointer-events: none; user-select: none; }
+#mirror .fired { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+#mirror .hover { background: color-mix(in srgb, var(--fg) 13%, transparent); }
+#mirror .error { background: color-mix(in srgb, var(--err) 16%, transparent); box-shadow: -5px 0 var(--err); }
+/* states are filled, symbols outlined, moves bare letters; app.js writes the colours */
+.st, .y { border-radius: 3px; }
+.yb { color: var(--muted); outline: 1px dotted var(--line); }
+.an, .ar, .cm { color: var(--muted); }
+.mv { text-shadow: 0.5px 0 currentColor; }
+.bad { text-decoration: underline wavy var(--err); text-decoration-skip-ink: none; }
 .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+select { flex: 1; min-width: 0; }
 button, select { font: inherit; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); color: var(--fg); cursor: pointer; }
 button:hover { border-color: var(--accent); }
 input[type=range] { flex: 1; min-width: 80px; }
 #tape { display: flex; gap: 8px; align-items: center; }
-#state { display: flex; gap: 6px; align-items: center; white-space: nowrap; }
-#state i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+#state { white-space: nowrap; text-align: center; }
+#state .st { padding: 0 4px; }
 #cells { flex: 1; min-width: 0; display: flex; overflow: hidden; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; }
 #cells span { flex: none; padding: 2px 0; text-align: center; border-right: 1px solid var(--line); }
-#cells .blank { color: var(--line); }
+#cells .y { padding: 0 2px; }
 #cells .head { background: color-mix(in srgb, var(--accent) 35%, transparent); }
 #status { font-variant-numeric: tabular-nums; }
+#status .st, #status .y { font: 13px/1.5 ui-monospace, monospace; padding: 0 3px; }
+#graph { position: relative; flex: 0 0 clamp(170px, 29vh, 330px); min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+main > #graph { position: absolute; inset: 8px 8px 46px 8px; z-index: 1; box-shadow: 0 2px 14px rgb(0 0 0 / 0.25); }
+#graphview { touch-action: none; cursor: grab; }
+#graphview.panning { cursor: grabbing; }
+#graph.stale #graphview { opacity: 0.3; }
+#gzoom { position: absolute; right: 5px; top: 5px; display: flex; gap: 4px; }
+#gzoom button { width: 24px; height: 24px; padding: 0; font-size: 13px; line-height: 1; }
+#gzoom button[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+#legend { position: absolute; left: 6px; bottom: 5px; display: flex; gap: 8px; font: 11px/1.4 ui-monospace, monospace; pointer-events: none; }
+#legend span span { padding: 0 3px; }
 #error { color: var(--err); white-space: pre-wrap; }
 a { color: var(--accent); }
 details { color: var(--muted); }
-details code { color: var(--fg); }
+#key { font: 13px/1.5 ui-monospace, monospace; color: var(--fg); padding: 2px 1px; }
+#key p { margin: 5px 0; }
+#key .k { display: inline-block; width: 8ch; }
 main { position: relative; min-height: 0; }
 canvas { width: 100%; height: 100%; display: block; }
 #view { touch-action: none; cursor: grab; }
@@ -64,18 +87,27 @@ canvas { width: 100%; height: 100%; display: block; }
     <button id="reset">Start</button>
     <input id="speed" type="range" min="0" max="100" value="45" aria-label="Speed">
   </div>
-  <div id="tape"><div id="state" aria-label="State"><i></i><span></span></div><div id="cells" aria-label="Tape"></div></div>
+  <div id="tape"><div id="state" aria-label="State"><span></span></div><div id="cells" aria-label="Tape"></div></div>
   <div id="status"></div>
+  <div id="graph">
+    <canvas id="graphview" tabindex="0" aria-label="Graph of the states"></canvas>
+    <div id="gzoom">
+      <button data-view="fit" aria-label="Fit the graph" title="Fit the graph">⤢</button>
+      <button id="gbig" aria-pressed="false" aria-label="Graph over the drawing" title="Graph over the drawing">▣</button>
+    </div>
+    <div id="legend" aria-hidden="true"><span><span class="st s0">state</span></span><span><span class="y y0">symbol</span></span><span class="mv"><span class="t-left2">L</span><span class="t-left1">l</span><span class="t-none">S</span><span class="t-right1">r</span><span class="t-right2">R</span></span></div>
+  </div>
   <a id="turtle" target="_blank" rel="noopener" hidden>open drawing in hexturtle</a>
   <details>
     <summary>Language</summary>
-    <p>A machine has a state, a tape of symbols and a head on the tape. Each row is one step:</p>
-    <p><code>state symbol -> write move draw next</code></p>
-    <p>In that state, reading that symbol: write a symbol, move the head (<code>&lt;</code> left, <code>&gt;</code> right, <code>-</code> stay), draw, and go to the next state. It stops in <code>halt</code>, or when no row matches.</p>
-    <p>Drawing turns the turtle, then moves it one hexagon: <code>L</code> 120° left, <code>l</code> 60° left, <code>S</code> straight, <code>r</code> 60° right, <code>R</code> 120° right; <code>.</code> draws nothing.</p>
-    <p><code>*</code> as the symbol reads anything the state has no other row for; <code>*</code> as the write keeps the symbol.</p>
-    <p><code>tape a [b] c</code> is the tape at the start, the head on the cell in brackets, or on the first. <code>start A</code> names the first state, otherwise the first row's. <code>blank _</code> names the symbol on the rest of the tape. <code>#</code> starts a comment.</p>
-    <p>Colours follow the state that drew each hexagon.</p>
+    <div id="key">
+      <p><span class="st s0">state</span> <span class="y y0">symbol</span> <span class="ar">-&gt;</span> <span class="y y1">write</span> <span class="mv m-left">move</span> <span class="mv t-right2">draw</span> <span class="st s1">next</span></p>
+      <p><span class="k"><span class="y y0">symbol</span></span> <span class="an">*</span></p>
+      <p><span class="k"><span class="y y1">write</span></span> <span class="an">*</span></p>
+      <p><span class="k"><span class="mv m-left">move</span></span> <span class="mv"><span class="m-left">&lt;</span> <span class="m-right">&gt;</span> <span class="m-stay">-</span></span></p>
+      <p><span class="k"><span class="mv t-right2">draw</span></span> <span class="mv"><span class="t-left2">L</span> <span class="t-left1">l</span> <span class="t-none">S</span> <span class="t-right1">r</span> <span class="t-right2">R</span> <span class="an">.</span></span></p>
+      <p><span class="k"><span class="st s1">next</span></span> <span class="st hl">halt</span></p>
+    </div>
   </details>
 </aside>
 <main>
@@ -90,6 +122,8 @@ canvas { width: 100%; height: 100%; display: block; }
 <script src="hexmachine.js"></script>
 <script src="link.js"></script>
 <script src="view.js"></script>
+<script src="graph.js"></script>
+<script src="graphview.js"></script>
 <script src="spectre-rows.js"></script>
 <script src="examples.js"></script>
 <script src="app.js"></script>

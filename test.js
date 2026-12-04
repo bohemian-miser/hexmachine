@@ -322,6 +322,85 @@ assert.deepEqual(Object.keys(EXAMPLES), ['A ring', 'Spectre 57 with a lap counte
   }
 }
 
+
+// graph.js: the words of a line, as the parser reads it
+{
+  const { tokens, assign, graph, layout, labelSize, contrast, STATES, HALT, SYMBOLS, MOVE, LISTED } = require('./graph.js');
+  const kinds = (line) => tokens(line).map((t) => `${t.kind}${t.bad ? '!' : ''}:${line.slice(t.from, t.to)}`).join(' ');
+  assert.equal(kinds('  add 0 -> 1 < L back   # carry'), 'state:add symbol:0 arrow:-> symbol:1 move:< turn:L state:back comment:# carry');
+  assert.equal(kinds('A * -> * - . halt'), 'state:A any:* arrow:-> any:* move:- turn:. halt:halt');
+  assert.equal(kinds('tape a [b] c'), 'keyword:tape symbol:a keyword:[ symbol:b keyword:] symbol:c');
+  assert.equal(kinds('start A#x'), 'keyword:start state:A comment:#x');
+  assert.equal(kinds('blank _ _'), 'keyword:blank symbol:_ extra!:_');
+  assert.equal(kinds('tape a * b'), 'keyword:tape symbol:a any!:* symbol:b');
+  // a state called start still has rows
+  assert.equal(kinds('start a -> a > L start'), 'state:start symbol:a arrow:-> symbol:a move:> turn:L state:start');
+  // words that cannot stand where they are
+  assert.equal(kinds('halt 0 => 1 ^ X * more'), 'halt!:halt symbol:0 arrow!:=> symbol:1 move!:^ turn!:X state!:* extra!:more');
+  assert.equal(kinds('A 0 -> 1'), 'state:A symbol:0 arrow:-> symbol:1');
+  assert.deepEqual(tokens(''), []);
+  for (const text of Object.values(EXAMPLES)) for (const line of text.split('\n')) assert.ok(tokens(line).every((t) => !t.bad && line.slice(t.from, t.to) === t.text), line);
+
+  // colours: in order of first appearance; a name keeps its colour while it is there; a freed colour is used again
+  const one = assign(null, ['a', 'b', 'a', 'c'], 4);
+  assert.deepEqual([...one], [['a', 0], ['b', 1], ['c', 2]]);
+  const two = assign(one, ['new', 'c', 'a', 'later'], 4);
+  assert.deepEqual([two.get('a'), two.get('c'), two.get('new'), two.get('later')], [0, 2, 1, 3]);
+  // more names than colours: the colours are shared out evenly
+  const many = assign(two, ['a', 'c', 'new', 'later', 'p', 'q', 'r', 's', 't'], 4), count = [0, 0, 0, 0];
+  for (const i of many.values()) count[i]++;
+  assert.deepEqual(count, [3, 2, 2, 2]); assert.equal(many.get('later'), 3);
+
+  // the palettes: every colour different, and letters that can be read on what is behind them
+  const PANEL = { light: '#ffffff', dark: '#1a211e' };
+  assert.equal(new Set(STATES.map((c) => c.fill)).size, 36);
+  for (const c of STATES) assert.ok(contrast(c.fill, c.ink) >= 4.5, c.fill);
+  for (const mode of ['light', 'dark']) {
+    assert.equal(new Set(SYMBOLS[mode].map((c) => `${c.ink} ${c.dashed}`)).size, 20);
+    for (const c of SYMBOLS[mode]) { assert.ok(contrast(c.ink, PANEL[mode]) >= 4.5, c.ink); assert.ok(contrast(c.line, PANEL[mode]) >= 2.5, c.line); }
+    for (const c of Object.values(MOVE[mode])) assert.ok(contrast(c, PANEL[mode]) >= 4, c);
+    assert.ok(contrast(HALT[mode].fill, HALT[mode].ink) >= 7);
+    // left and right: the tape's and the turtle's the same
+    assert.equal(MOVE[mode]['<'], MOVE[mode].L); assert.equal(MOVE[mode]['>'], MOVE[mode].R); assert.notEqual(MOVE[mode].L, MOVE[mode].l);
+  }
+
+  // the graph: an edge for each pair of states, with all its rows; a node for halt if a row halts
+  const p = parse(EXAMPLES['Terdragon from a ternary counter']), g = graph(p);
+  assert.deepEqual(g.nodes.map((n) => n.name), ['add', 'back', 'halt']);
+  assert.deepEqual(g.edges.map((e) => `${e.a}>${e.b}:${e.rows}`), ['0>1:0,1', '0>0:2', '0>2:3', '1>1:4', '1>0:5']);
+  assert.deepEqual([...g.rowEdge], [0, 0, 1, 2, 3, 4]);
+  assert.deepEqual(g.nodes[0].rows, [0, 1, 2, 3]); assert.deepEqual(g.nodes[2].rows, [3]);
+  assert.equal(g.start, 0); assert.equal(g.simple, false);
+  assert.deepEqual(graph(parse('A 0 -> 0 > . A')).nodes.map((n) => n.name), ['A']);
+  const big = parse(EXAMPLES["Spectre 57 from a tile's address"]), bg = graph(big);
+  assert.deepEqual([bg.nodes.length, bg.edges.length, bg.simple], [98, 469, true]);
+  assert.equal(bg.edges.reduce((n, e) => n + e.rows.length, 0), 1125);
+  // a label lists up to LISTED rows, and counts more
+  assert.equal(labelSize(p, [0, 1]).count, false);
+  assert.equal(labelSize(big, bg.edges.find((e) => e.rows.length > LISTED).rows).count, true);
+
+  // the layout: the same every time, nothing on top of anything else, and what was there stays where it was
+  const apart = (l) => l.bodies.every((a, i) => l.bodies.every((b, j) => j <= i || Math.abs(a.x - b.x) >= (a.w + b.w) / 2 || Math.abs(a.y - b.y) >= (a.h + b.h) / 2));
+  for (const name of ['A ring', 'Terdragon from a ternary counter', 'Spectre 57 with a lap counter', 'Spectre 57 from a call stack', "Spectre 57 from a tile's address"]) {
+    const q = parse(EXAMPLES[name]), a = layout(graph(q), q), b = layout(graph(q), q);
+    while (!a.step(50)) { /* in pieces, as the page runs it */ }
+    b.step(1e6);
+    assert.deepEqual(a.nodes, b.nodes, name);
+    assert.ok(apart(a), `${name}: nothing overlaps`);
+    assert.ok(a.bodies.every((body) => Number.isFinite(body.x) && Number.isFinite(body.y)));
+    assert.equal(a.labels.every((l) => l === null), graph(q).simple);
+  }
+  const first = layout(g, p);
+  first.step(1e6);
+  const same = layout(g, p, first);
+  assert.equal(same.step(1), true);
+  assert.deepEqual(same.nodes, first.nodes);
+  const more = parse(EXAMPLES['Terdragon from a ternary counter'] + 'back 1 -> 1 > S more\nmore _ -> _ - . halt\n'), next = layout(graph(more), more, first);
+  next.step(1e6);
+  assert.ok(apart(next));
+  for (let i = 0; i < 2; i++) assert.ok(Math.hypot(next.nodes[i].x - first.nodes[i].x, next.nodes[i].y - first.nodes[i].y) < 1.5, 'a state that was there has hardly moved');
+}
+
 require('./tools/test.js');
 
 // links: the plain form still opens; the short form is deflated, comes back the same, and is used when shorter
