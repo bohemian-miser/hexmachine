@@ -53,29 +53,30 @@ ret ~C1' -> ~C0' - L ret
 ret ~C2' -> ~C1' - R ret
 `;
 
-  // tools/address.js wrote the next three; the rows are in tables/
+  // tools/address.js wrote the next three; their rows are in spectre-rows.js
+  const ROWS = typeof module !== 'undefined' && module.exports ? require('./spectre-rows.js') : root.hexmachineSpectreRows;
   const address = `# Spectre 57 from the address of one tile.
 # The machine rewrites the address into the
 # next tile's until it is back at the start.
 tape =>5 [>5] $ Psi.5 =5 Psi.5 =5 Phi.0 =0 Pi.6 =6 Gamma.0 =0
 start rd
-use 023468-140000001
-`;
+
+${ROWS['140000001']}`;
 
   const deeper = `# One more cell of address, Psi.0 =0: the
 # next circuit of the chain, 447 tiles.
 tape =>5 [>5] $ Psi.0 =0 Psi.5 =5 Psi.5 =5 Phi.0 =0 Pi.6 =6 Gamma.0 =0
 start rd
-use 023468-140000001
-`;
 
-  const combination = `# A table for every combination of the rule:
+${ROWS['140000001']}`;
+
+  const combination = `# Rows for every combination of the rule:
 # the tape starts with each tile type's pairing.
 # This is 120000001, a circuit of 516 tiles.
 tape Delta:1 Theta:2 Lambda:0 Xi:0 Pi:0 Sigma:0 Phi:0 Psi:0 Gamma:1 =>2 [>2] $ Delta.0 =0 Psi.1 =1 Xi.0 =0 Delta.0 =0 Gamma.1 =1
 start rd
-use 023468
-`;
+
+${ROWS.any}`;
 
   const terdragon = `# Terdragon. The tape counts in base 3,
 # lowest digit first. After adding one, the

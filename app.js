@@ -1,6 +1,6 @@
 /* The page: program box, tape, canvas, playback, links. */
 (function () {
-  const { parse, uses, machine, stateName, walk, distinct, wordOf, CAPS } = hexmachine;
+  const { parse, machine, stateName, walk, distinct, wordOf, CAPS } = hexmachine;
   const { plain, pack, unpack } = hexmachineLink;
   const { pixel, blend, fillHexagon } = hexview;
   const EXAMPLES = hexmachineExamples;
@@ -24,17 +24,6 @@
   let pixels = null;   // pixelsFor() the canvas
   let playing = false;
   let last = 0;
-
-  // The tables "use" lines have asked for: the rows, or null for one that would not load. A table is a
-  // script in tables/ that calls hexmachineTable, so it also loads when the page is opened from a file.
-  const tables = {};
-  self.hexmachineTable = (name, rows) => { tables[name] = rows; };
-  const fetchTable = (name) => new Promise((done) => {
-    const script = document.createElement('script');
-    script.src = `tables/${name}.js`;
-    script.onload = script.onerror = () => { if (!(name in tables)) tables[name] = null; done(); };
-    document.head.append(script);
-  });
 
   // centre of hexagon (q, r), flat distance 1 between neighbours; heading 0 points right
   const X = (q, r) => q + r / 2, Y = (q, r) => -r * S3 / 2;
@@ -62,14 +51,9 @@
     stop();
     run = null;
     markRow(-1);
-    const missing = uses(box.value).filter((name) => !(name in tables));
-    if (missing.length) {
-      Promise.all(missing.map(fetchTable)).then(() => { if (mine === job) compile(refit); });
-      return;
-    }
     let m;
     try {
-      m = machine(parse(box.value, (name) => tables[name]));
+      m = machine(parse(box.value));
       $('error').textContent = '';
     } catch (err) {
       $('error').textContent = err.message;

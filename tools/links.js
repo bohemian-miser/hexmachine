@@ -1,8 +1,7 @@
 /**
  * node tools/links.js: writes tools/out/links.html, a page of links that open each machine in hexmachine,
- * and tools/out/<name>.txt, the programs. An address machine is there three ways: its rows in the link,
- * a line that names the combination's table, and the table for every combination with the pairings on
- * the tape. The page gives each link's length, and the length it had before links were deflated.
+ * and tools/out/<name>.txt, the programs. An address machine is there twice: with the
+ * rows of its combination, and with the rows for every combination and the pairings on the tape. The page gives each link's length, and the length it had before links were deflated.
  */
 const fs = require('node:fs');
 const path = require('node:path');
@@ -10,7 +9,6 @@ const { plain, pack } = require('../link.js');
 const { compile } = require('./stack.js');
 const address = require('./address.js');
 const { deeper } = require('./find.js');
-const { RULE } = require('./tables.js');
 const { stackMachines } = require('./check.js');
 const circuits = require('./data/circuits.json');
 const found = require('./data/chains.json');
@@ -30,9 +28,8 @@ for (const combo of Object.keys(found).sort()) {
   for (const ch of found[combo].chains) ch.tiles.forEach((n, k) => { if (k > 0 && n <= CAP) tiles.push({ n, tile: deeper(ch, ch.cell, k), note: `\n${k} of "${ch.cell} =${ch.cell.split('.')[1]}" after $: the chain ${ch.tiles.join(', ')}.` }); });
   for (const { n, tile, note } of tiles) {
     const title = `Spectre address machine, combination ${combo}: ${n} tiles.${note}`, name = `address-${combo}-${n}-${tile.address.length}`;
-    programs.push({ name: `${name}-rows`, label: `${combo}: ${n} tiles, rows in the link`, text: address.program(exits, tile, title) });
-    programs.push({ name, label: `${combo}: ${n} tiles, table by name`, text: address.program(exits, tile, title, { table: `${RULE}-${combo}` }) });
-    programs.push({ name: `${name}-any`, label: `${combo}: ${n} tiles, pairings on the tape`, text: address.program(null, tile, title, { combo, table: RULE }) });
+    programs.push({ name, label: `${combo}: ${n} tiles`, text: address.program(exits, tile, title) });
+    programs.push({ name: `${name}-any`, label: `${combo}: ${n} tiles, pairings on the tape`, text: address.program(null, tile, title, { combo }) });
   }
 }
 

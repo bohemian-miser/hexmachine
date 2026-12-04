@@ -132,9 +132,9 @@ function tape({ entry, address }, combo) {
   return `tape ${pairs}=>${entry} [>${entry}] $ ${address.map((c) => `${c} =${c.split('.')[1]}`).join(' ')}`;
 }
 
-/** The program that draws the strand through a tile: `rows(exits)` under the tile's tape, or with `table`, a line that loads those rows by name. */
-function program(exits, tile, title, { combo, table } = {}) {
-  return [...(title ? title.split('\n').map((line) => `# ${line}`) : []), tape(tile, combo), 'start rd', ...(table ? [`use ${table}`] : ['', ...rows(exits)]), ''].join('\n');
+/** The program that draws the strand through a tile: `rows(exits)` under the tile's tape. */
+function program(exits, tile, title, { combo } = {}) {
+  return [...(title ? title.split('\n').map((line) => `# ${line}`) : []), tape(tile, combo), 'start rd', '', ...rows(exits), ''].join('\n');
 }
 
 /** A tile's address from the type of the largest hexagon and the slots down from it, as the Spectre code writes them: 'Gamma', '3.7.0'. */

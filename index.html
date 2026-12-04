@@ -74,7 +74,7 @@ canvas { width: 100%; height: 100%; display: block; }
     <p>In that state, reading that symbol: write a symbol, move the head (<code>&lt;</code> left, <code>&gt;</code> right, <code>-</code> stay), draw, and go to the next state. It stops in <code>halt</code>, or when no row matches.</p>
     <p>Drawing turns the turtle, then moves it one hexagon: <code>L</code> 120° left, <code>l</code> 60° left, <code>S</code> straight, <code>r</code> 60° right, <code>R</code> 120° right; <code>.</code> draws nothing.</p>
     <p><code>*</code> as the symbol reads anything the state has no other row for; <code>*</code> as the write keeps the symbol.</p>
-    <p><code>tape a [b] c</code> is the tape at the start, the head on the cell in brackets, or on the first. <code>start A</code> names the first state, otherwise the first row's. <code>blank _</code> names the symbol on the rest of the tape. <code>#</code> starts a comment. <code>use name</code> stands for the rows of <code>tables/name.js</code>.</p>
+    <p><code>tape a [b] c</code> is the tape at the start, the head on the cell in brackets, or on the first. <code>start A</code> names the first state, otherwise the first row's. <code>blank _</code> names the symbol on the rest of the tape. <code>#</code> starts a comment.</p>
     <p>Colours follow the state that drew each hexagon.</p>
   </details>
 </aside>
@@ -90,6 +90,7 @@ canvas { width: 100%; height: 100%; display: block; }
 <script src="hexmachine.js"></script>
 <script src="link.js"></script>
 <script src="view.js"></script>
+<script src="spectre-rows.js"></script>
 <script src="examples.js"></script>
 <script src="app.js"></script>
 </body>

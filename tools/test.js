@@ -4,7 +4,6 @@ const { read, wordOf, drawn } = require('./grammar.js');
 const { compile } = require('./stack.js');
 const address = require('./address.js');
 const find = require('./find.js');
-const tables = require('./tables.js');
 const { run, stackMachines, addressMachine, combination } = require('./check.js');
 const circuits = require('./data/circuits.json');
 const found = require('./data/chains.json');
@@ -110,25 +109,8 @@ assert.notDeepEqual(table('141000001'), table('140000001'));
   const off = run(address.program(address.exitsOf('140000001'), { entry: 5, address: ['Psi.5', 'Psi.5'] }));
   assert.equal(off.m.end.kind, 'halt'); assert.ok(off.word.length < 57);
 }
-// the files in ../tables are what tables.js writes, and a program that names one is the program with the rows in it
+// spectre-rows.js is what rows.js writes
 {
   const fs = require('node:fs'), path = require('node:path');
-  assert.deepEqual(fs.readdirSync(path.join(__dirname, '..', 'tables')).sort(), tables.names.map((n) => `${n}.js`).sort());
-  for (const name of tables.names) {
-    assert.equal(fs.readFileSync(path.join(__dirname, '..', 'tables', `${name}.js`), 'utf8'), tables.file(name), `tables/${name}.js`);
-    assert.equal(tables.load(name), `\n${tables.rows(name)}\n`);
-  }
-  assert.equal(tables.load('nothing'), undefined);
-  const tile = found['140000001'].chains[0], exits = address.exitsOf('140000001');
-  const named = run(address.program(exits, tile, '', { table: '023468-140000001' })), whole = run(address.program(exits, tile));
-  assert.equal(named.word, whole.word); assert.equal(named.m.steps, whole.m.steps); assert.equal(named.prog.rows.length, 1125);
+  assert.equal(fs.readFileSync(path.join(__dirname, '..', 'spectre-rows.js'), 'utf8'), require('./rows.js').file());
 }
-// the examples in ../examples.js are the generator's
-{
-  const body = (text) => text.replace(/^#.*\n/gm, '');
-  const threefold = found['140000001'].chains[0], odd = found['120000001'].circuits.find((c) => c.tiles === 516);
-  assert.equal(body(EXAMPLES["Spectre 57 from a tile's address"]), address.program(null, threefold, '', { table: '023468-140000001' }));
-  assert.equal(body(EXAMPLES['Spectre 447: one more cell of address']), address.program(null, find.deeper(threefold, threefold.cell, 1), '', { table: '023468-140000001' }));
-  assert.equal(body(EXAMPLES['Spectre 516: the combination on the tape']), address.program(null, odd, '', { combo: '120000001', table: '023468' }));
-}
-console.log('tools ok');

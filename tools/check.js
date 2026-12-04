@@ -9,14 +9,13 @@ const { parse, machine, wordOf } = require('../hexmachine.js');
 const { compile } = require('./stack.js');
 const address = require('./address.js');
 const { sameRing, deeper } = require('./find.js');
-const { load } = require('./tables.js');
 const circuits = require('./data/circuits.json');
 const found = require('./data/chains.json');
 const index = require('./data/index.json');
 
 /** A program run to its end, with no caps. */
 function run(text) {
-  const prog = parse(text, load), m = machine(prog, { steps: Infinity, hexagons: Infinity });
+  const prog = parse(text), m = machine(prog, { steps: Infinity, hexagons: Infinity });
   while (!m.run(1e6)) { /* in pieces */ }
   return { prog, m, word: wordOf(m.turns, m.hexagons) };
 }

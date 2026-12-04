@@ -1,11 +1,10 @@
 // node test.js
 const assert = require('node:assert');
-const { parse, uses, machine, walk, wordOf, stateName } = require('./hexmachine.js');
+const { parse, machine, walk, wordOf, stateName } = require('./hexmachine.js');
 const { plain, pack, unpack } = require('./link.js');
-const { load } = require('./tools/tables.js');
 const EXAMPLES = require('./examples.js');
 const run = (text, caps) => {
-  const m = machine(parse(text, load), caps);
+  const m = machine(parse(text), caps);
   while (!m.run(1000)) { /* in pieces, as the page runs it */ }
   return Object.assign(m, { word: wordOf(m.turns, m.hexagons), path: walk(m.turns, m.hexagons) });
 };
@@ -49,24 +48,10 @@ assert.throws(() => parse('tape a\ntape b\nA 0 -> 1 > L A'), /lines 1 and 2: two
 assert.throws(() => parse('tape a * b\nA 0 -> 1 > L A'), /line 1: \* is not a symbol/);
 assert.throws(() => parse('# nothing'), /no rows/);
 
-// "use name" stands for a table's rows; they count as its line
-{
-  const tables = { ab: '# a table\nA x -> y > L B\n\nB * -> * - . halt   # the end\n', bad: 'A x -> y > L B\nB x -> y ^ . A', tape: 'tape a b\nA a -> a > . A' };
-  const text = 'tape x\n  use ab  # the rows\nB y -> x < r A', p = parse(text, (name) => tables[name]);
-  assert.deepEqual(p.rows.map((r) => `${r.state} ${r.read} ${r.line}`), ['A x 2', 'B * 2', 'B y 3']);
-  assert.equal(text.slice(p.rows[0].from, p.rows[0].to), 'use ab');
-  assert.equal(stateName(p, p.start), 'A');
-  assert.deepEqual(uses('use ab # twice\nuse ab\n# use no\nuse cd\nuse x -> y > L z\nuse a/b'), ['ab', 'cd']);
-  assert.throws(() => parse('use ab'), /^Error: line 1: no table called "ab"$/);
-  assert.throws(() => parse('\nuse none', (name) => tables[name]), /line 2: no table called "none"/);
-  assert.throws(() => parse('use ../ab', (name) => tables[name]), /line 1: "use" takes the name of a table/);
-  assert.throws(() => parse('use ab cd', (name) => tables[name]), /line 1: "use" takes the name/);
-  assert.throws(() => parse('A y -> y - . halt\nuse bad', (name) => tables[name]), /^Error: line 2: table "bad", line 2: the move/);
-  assert.throws(() => parse('use tape', (name) => tables[name]), /line 1: table "tape", line 1: a row is/);
-  assert.throws(() => parse('use ab\nA x -> x - . halt', (name) => tables[name]), /lines 1 and 2: two rows for A reading x/);
-  // a state called use still has rows
-  assert.equal(parse('use a -> a > L use').states[0], 'use');
-}
+// the text is the whole machine: a line that names rows kept elsewhere is not a row
+assert.throws(() => parse('tape a\nuse 023468\nA a -> a - . halt'), /^Error: line 2: a row is/);
+// a state called use still has rows
+assert.equal(parse('use a -> a > L use').states[0], 'use');
 
 // the stepper: write, move, draw, change state; * keeps the symbol
 {
@@ -357,12 +342,16 @@ require('./tools/test.js');
   // a program of a megabyte, more than one call's worth of characters
   const big = 'A 0 -> 1 > L A   # a row\n'.repeat(40000);
   assert.equal(await unpack(await pack(big)), big); assert.equal(await unpack(plain(big)), big);
-  // the address machine with its rows in the link, and with a line that names them
+  // the address machine: its rows are in the link
   const address = require('./tools/address.js'), tile = { entry: 5, address: ['Psi.5', 'Psi.5', 'Phi.0', 'Pi.6', 'Gamma.0'] };
   const whole = address.program(address.exitsOf('140000001'), tile);
   assert.equal(plain(whole).length, 42924);
   assert.ok((await pack(whole)).length < 7500);
-  assert.ok((await pack(EXAMPLES["Spectre 57 from a tile's address"])).length < 320);
+  assert.ok((await pack(EXAMPLES["Spectre 57 from a tile's address"])).length < 7600);
+  // the examples are those programs but for their comments
+  const code = (text) => text.replace(/^#.*\n/gm, '');
+  assert.equal(code(EXAMPLES["Spectre 57 from a tile's address"]), code(whole));
+  assert.equal(code(EXAMPLES['Spectre 516: the combination on the tape']), code(address.program(null, { entry: 2, address: ['Delta.0', 'Psi.1', 'Xi.0', 'Delta.0', 'Gamma.1'] }, '', { combo: '120000001' })));
   await assert.rejects(unpack('~AAAA'));
   await assert.rejects(unpack('!!'));
   console.log('ok');
