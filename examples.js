@@ -53,6 +53,30 @@ ret ~C1' -> ~C0' - L ret
 ret ~C2' -> ~C1' - R ret
 `;
 
+  // tools/address.js wrote the next three; the rows are in tables/
+  const address = `# Spectre 57 from the address of one tile.
+# The machine rewrites the address into the
+# next tile's until it is back at the start.
+tape =>5 [>5] $ Psi.5 =5 Psi.5 =5 Phi.0 =0 Pi.6 =6 Gamma.0 =0
+start rd
+use 023468-140000001
+`;
+
+  const deeper = `# One more cell of address, Psi.0 =0: the
+# next circuit of the chain, 447 tiles.
+tape =>5 [>5] $ Psi.0 =0 Psi.5 =5 Psi.5 =5 Phi.0 =0 Pi.6 =6 Gamma.0 =0
+start rd
+use 023468-140000001
+`;
+
+  const combination = `# A table for every combination of the rule:
+# the tape starts with each tile type's pairing.
+# This is 120000001, a circuit of 516 tiles.
+tape Delta:1 Theta:2 Lambda:0 Xi:0 Pi:0 Sigma:0 Phi:0 Psi:0 Gamma:1 =>2 [>2] $ Delta.0 =0 Psi.1 =1 Xi.0 =0 Delta.0 =0 Gamma.1 =1
+start rd
+use 023468
+`;
+
   const terdragon = `# Terdragon. The tape counts in base 3,
 # lowest digit first. After adding one, the
 # lowest digit that is not 0 gives the turn.
@@ -85,7 +109,7 @@ back R -> R < L back
 back _ -> _ - . halt
 `;
 
-  const api = { 'A ring': ring, 'Spectre 57 with a lap counter': spectre, 'Spectre 57 from a call stack': stack, 'Terdragon from a ternary counter': terdragon, 'A word forwards, then backwards': there };
+  const api = { 'A ring': ring, 'Spectre 57 with a lap counter': spectre, 'Spectre 57 from a call stack': stack, 'Spectre 57 from a tile\'s address': address, 'Spectre 447: one more cell of address': deeper, 'Spectre 516: the combination on the tape': combination, 'Terdragon from a ternary counter': terdragon, 'A word forwards, then backwards': there };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.hexmachineExamples = api;
 })(typeof self !== 'undefined' ? self : this);

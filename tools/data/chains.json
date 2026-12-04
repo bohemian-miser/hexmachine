@@ -1,0 +1,102 @@
+{
+"111000001": {
+ "circuits": [
+  {"tiles":3,"repeat":3,"entry":4,"address":["Sigma.4","Psi.4","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":57,"repeat":3,"entry":4,"address":["Sigma.0","Psi.4","Phi.0","Pi.6","Gamma.0"]},
+  {"tiles":60,"repeat":3,"entry":4,"address":["Phi.0","Psi.3","Phi.0","Pi.6","Gamma.0"]},
+  {"tiles":87,"repeat":1,"entry":4,"address":["Psi.0","Lambda.0","Sigma.6","Pi.4","Gamma.0"]},
+  {"tiles":126,"repeat":1,"entry":4,"address":["Phi.0","Xi.3","Delta.0","Pi.1","Gamma.0"]},
+  {"tiles":177,"repeat":1,"entry":4,"address":["Psi.0","Phi.0","Delta.6","Pi.1","Gamma.0"]},
+  {"tiles":216,"repeat":1,"entry":4,"address":["Delta.0","Sigma.1","Psi.4","Pi.0","Gamma.0"]}
+ ],
+ "chains": [
+  {"cell":"Delta.1","entry":1,"address":["Sigma.1","Psi.4","Phi.0","Pi.6","Gamma.0"],"tiles":[57,216,2154]},
+  {"cell":"Phi.3","entry":4,"address":["Psi.6","Psi.5","Phi.0","Pi.6","Gamma.0"],"tiles":[57,60,2154]},
+  {"cell":"Psi.0","entry":5,"address":["Psi.5","Psi.5","Phi.0","Pi.6","Gamma.0"],"tiles":[57,60,216,1572,96645]},
+  {"cell":"Psi.0","entry":4,"address":["Xi.5","Delta.2","Gamma.1","Pi.7","Gamma.0"],"tiles":[87,126,216]}
+ ]
+},
+"120000001": {
+ "circuits": [
+  {"tiles":57,"repeat":3,"entry":4,"address":["Sigma.0","Psi.4","Phi.0","Pi.6","Gamma.0"]},
+  {"tiles":69,"repeat":3,"entry":2,"address":["Delta.0","Phi.1","Psi.6","Pi.0","Gamma.0"]},
+  {"tiles":516,"repeat":3,"entry":2,"address":["Delta.0","Psi.1","Xi.0","Delta.0","Gamma.1"]},
+  {"tiles":3282,"repeat":1,"entry":4,"address":["Delta.0","Psi.1","Xi.5","Delta.0","Gamma.1"]}
+ ],
+ "chains": [
+  {"cell":"Delta.1","entry":0,"address":["Phi.1","Phi.3","Psi.6","Pi.0","Gamma.0"],"tiles":[69,516,5181]}
+ ]
+},
+"140000001": {
+ "circuits": [
+  {"tiles":57,"repeat":3,"entry":4,"address":["Sigma.0","Psi.4","Phi.0","Pi.6","Gamma.0"]},
+  {"tiles":60,"repeat":1,"entry":4,"address":["Xi.4","Delta.0","Psi.1","Pi.0","Gamma.0"]},
+  {"tiles":303,"repeat":1,"entry":2,"address":["Sigma.0","Xi.4","Delta.0","Pi.1","Gamma.0"]},
+  {"tiles":2079,"repeat":1,"entry":4,"address":["Psi.0","Psi.0","Xi.5","Delta.0","Gamma.1"]}
+ ],
+ "chains": [
+  {"cell":"Psi.0","entry":5,"address":["Psi.5","Psi.5","Phi.0","Pi.6","Gamma.0"],"tiles":[57,447,3090,21705,153327]},
+  {"cell":"Psi.0","entry":5,"address":["Lambda.0","Sigma.6","Psi.4","Pi.0","Gamma.0"],"tiles":[60,303,2079,14679,103851]}
+ ]
+},
+"141000001": {
+ "circuits": [
+  {"tiles":3,"repeat":3,"entry":4,"address":["Sigma.4","Psi.4","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":57,"repeat":1,"entry":4,"address":["Xi.4","Delta.0","Psi.1","Pi.0","Gamma.0"]},
+  {"tiles":57,"repeat":3,"entry":4,"address":["Sigma.0","Psi.4","Phi.0","Pi.6","Gamma.0"]},
+  {"tiles":297,"repeat":1,"entry":2,"address":["Sigma.0","Xi.4","Delta.0","Pi.1","Gamma.0"]},
+  {"tiles":2013,"repeat":1,"entry":4,"address":["Psi.0","Psi.0","Xi.5","Delta.0","Gamma.1"]}
+ ],
+ "chains": [
+  {"cell":"Psi.0","entry":5,"address":["Lambda.0","Sigma.6","Psi.4","Pi.0","Gamma.0"],"tiles":[57,297,2013,14271,100932]},
+  {"cell":"Psi.0","entry":5,"address":["Psi.5","Psi.5","Phi.0","Pi.6","Gamma.0"],"tiles":[57,438,3000,21093,149016]}
+ ]
+},
+"000000000": {
+ "circuits": [
+  {"tiles":9,"repeat":3,"entry":4,"address":["Delta.6","Psi.1","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":15,"repeat":3,"entry":4,"address":["Phi.1","Psi.6","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":27,"repeat":3,"entry":4,"address":["Psi.6","Psi.0","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":75,"repeat":3,"entry":4,"address":["Psi.1","Psi.0","Psi.5","Pi.0","Gamma.0"]},
+  {"tiles":189,"repeat":3,"entry":4,"address":["Xi.1","Sigma.0","Delta.4","Pi.1","Gamma.0"]},
+  {"tiles":513,"repeat":3,"entry":4,"address":["Xi.1","Sigma.0","Psi.4","Pi.0","Gamma.0"]}
+ ],
+ "chains": [
+  {"cell":"Psi.0","entry":4,"address":["Phi.2","Pi.3","Delta.5","Pi.1","Gamma.0"],"tiles":[15,75,321,1479,6423]},
+  {"cell":"Psi.0","entry":4,"address":["Pi.0","Gamma.0","Delta.7","Pi.1","Gamma.0"],"tiles":[189,513,3789,10215,75609]}
+ ]
+},
+"000001101": {
+ "circuits": [
+  {"tiles":6,"repeat":1,"entry":4,"address":["Psi.1","Psi.0","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":6,"repeat":3,"entry":4,"address":["Psi.5","Psi.0","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":36,"repeat":1,"entry":2,"address":["Sigma.0","Delta.4","Psi.1","Pi.0","Gamma.0"]},
+  {"tiles":66,"repeat":3,"entry":2,"address":["Delta.0","Phi.1","Psi.6","Pi.0","Gamma.0"]},
+  {"tiles":96,"repeat":1,"entry":2,"address":["Sigma.0","Psi.4","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":294,"repeat":3,"entry":2,"address":["Delta.0","Psi.1","Xi.0","Delta.0","Gamma.1"]},
+  {"tiles":750,"repeat":1,"entry":2,"address":["Delta.0","Xi.1","Sigma.0","Delta.4","Gamma.1"]},
+  {"tiles":2022,"repeat":1,"entry":2,"address":["Delta.0","Xi.1","Sigma.0","Pi.4","Gamma.0"]}
+ ],
+ "chains": [
+  {"cell":"Gamma.7","entry":5,"address":["Phi.7","Delta.6","Psi.1","Pi.0","Gamma.0"],"tiles":[36,96,750,2022,14970]},
+  {"cell":"Gamma.7","entry":5,"address":["Phi.7","Phi.3","Psi.6","Pi.0","Gamma.0"],"tiles":[66,96,1272,2022,25374]},
+  {"cell":"Psi.0","entry":5,"address":["Phi.0","Phi.3","Psi.6","Pi.0","Gamma.0"],"tiles":[66,294,1272,5838,25374]},
+  {"cell":"Sigma.4","entry":5,"address":["Sigma.4","Delta.4","Delta.1","Delta.1","Gamma.1"],"tiles":[294,2022,5838,40344,116466]}
+ ]
+},
+"001100100": {
+ "circuits": [
+  {"tiles":3,"repeat":3,"entry":4,"address":["Psi.1","Psi.0","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":6,"repeat":3,"entry":4,"address":["Phi.2","Psi.6","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":9,"repeat":1,"entry":2,"address":["Delta.0","Psi.1","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":21,"repeat":1,"entry":4,"address":["Delta.5","Psi.1","Psi.0","Pi.0","Gamma.0"]},
+  {"tiles":66,"repeat":3,"entry":4,"address":["Psi.2","Psi.0","Psi.5","Pi.0","Gamma.0"]},
+  {"tiles":144,"repeat":1,"entry":4,"address":["Xi.2","Sigma.0","Delta.4","Pi.1","Gamma.0"]},
+  {"tiles":414,"repeat":3,"entry":4,"address":["Xi.2","Sigma.0","Psi.4","Pi.0","Gamma.0"]}
+ ],
+ "chains": [
+  {"cell":"Psi.0","entry":4,"address":["Phi.2","Psi.6","Psi.0","Pi.0","Gamma.0"],"tiles":[6,66,249,1182,5100]},
+  {"cell":"Psi.0","entry":4,"address":["Pi.0","Gamma.0","Delta.7","Pi.1","Gamma.0"],"tiles":[144,414,3006,8127,60102]}
+ ]
+}
+}

@@ -1,6 +1,7 @@
 /* The page: program box, tape, canvas, playback, links. */
 (function () {
-  const { parse, machine, stateName, walk, distinct, wordOf, CAPS } = hexmachine;
+  const { parse, uses, machine, stateName, walk, distinct, wordOf, CAPS } = hexmachine;
+  const { plain, pack, unpack } = hexmachineLink;
   const { pixel, blend, fillHexagon } = hexview;
   const EXAMPLES = hexmachineExamples;
   const HEXTURTLE = 'https://bohemian-miser.github.io/hexturtle/';
@@ -24,8 +25,16 @@
   let playing = false;
   let last = 0;
 
-  const encode = (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-  const decode = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0)));
+  // The tables "use" lines have asked for: the rows, or null for one that would not load. A table is a
+  // script in tables/ that calls hexmachineTable, so it also loads when the page is opened from a file.
+  const tables = {};
+  self.hexmachineTable = (name, rows) => { tables[name] = rows; };
+  const fetchTable = (name) => new Promise((done) => {
+    const script = document.createElement('script');
+    script.src = `tables/${name}.js`;
+    script.onload = script.onerror = () => { if (!(name in tables)) tables[name] = null; done(); };
+    document.head.append(script);
+  });
 
   // centre of hexagon (q, r), flat distance 1 between neighbours; heading 0 points right
   const X = (q, r) => q + r / 2, Y = (q, r) => -r * S3 / 2;
@@ -53,9 +62,14 @@
     stop();
     run = null;
     markRow(-1);
+    const missing = uses(box.value).filter((name) => !(name in tables));
+    if (missing.length) {
+      Promise.all(missing.map(fetchTable)).then(() => { if (mine === job) compile(refit); });
+      return;
+    }
     let m;
     try {
-      m = machine(parse(box.value));
+      m = machine(parse(box.value, (name) => tables[name]));
       $('error').textContent = '';
     } catch (err) {
       $('error').textContent = err.message;
@@ -94,7 +108,7 @@
     tapeFrom = -prog.head - 1;
     const link = $('turtle');
     link.hidden = n === 0 || n > 20000;
-    if (!link.hidden) link.href = HEXTURTLE + '#' + encode(`main = ${wordOf(m.turns, n)}\n`);
+    if (!link.hidden) link.href = HEXTURTLE + '#' + plain(`main = ${wordOf(m.turns, n)}\n`);
   }
 
   // the corners of a hexagon 1 across, from its centre
@@ -299,7 +313,7 @@
   $('end').onclick = () => { if (run) { stop(); t = run.m.steps; view.draw(); } };
   $('reset').onclick = () => { stop(); t = 0; view.draw(); };
   $('share').onclick = async () => {
-    location.hash = encode(box.value);
+    location.hash = await pack(box.value);
     try { await navigator.clipboard.writeText(location.href); $('share').textContent = 'Copied'; } catch { $('share').textContent = 'Link is in the address bar'; }
     setTimeout(() => { $('share').textContent = 'Copy link'; }, 1500);
   };
@@ -310,9 +324,9 @@
   window.onhashchange = load;
   matchMedia('(prefers-color-scheme: dark)').onchange = () => view.draw();
 
-  function load() {
+  async function load() {
     let text = null;
-    if (location.hash.length > 1) { try { text = decode(location.hash.slice(1)); } catch { text = null; } }
+    if (location.hash.length > 1) { try { text = await unpack(location.hash.slice(1)); } catch { text = null; } }
     setProgram(text ?? EXAMPLES['Terdragon from a ternary counter']);
     compile(true);
   }

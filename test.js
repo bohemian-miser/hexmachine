@@ -1,9 +1,11 @@
 // node test.js
 const assert = require('node:assert');
-const { parse, machine, walk, wordOf, stateName } = require('./hexmachine.js');
+const { parse, uses, machine, walk, wordOf, stateName } = require('./hexmachine.js');
+const { plain, pack, unpack } = require('./link.js');
+const { load } = require('./tools/tables.js');
 const EXAMPLES = require('./examples.js');
 const run = (text, caps) => {
-  const m = machine(parse(text), caps);
+  const m = machine(parse(text, load), caps);
   while (!m.run(1000)) { /* in pieces, as the page runs it */ }
   return Object.assign(m, { word: wordOf(m.turns, m.hexagons), path: walk(m.turns, m.hexagons) });
 };
@@ -46,6 +48,25 @@ assert.throws(() => parse('tape [a] [b]\nA 0 -> 1 > L A'), /line 1: two cells/);
 assert.throws(() => parse('tape a\ntape b\nA 0 -> 1 > L A'), /lines 1 and 2: two "tape" lines/);
 assert.throws(() => parse('tape a * b\nA 0 -> 1 > L A'), /line 1: \* is not a symbol/);
 assert.throws(() => parse('# nothing'), /no rows/);
+
+// "use name" stands for a table's rows; they count as its line
+{
+  const tables = { ab: '# a table\nA x -> y > L B\n\nB * -> * - . halt   # the end\n', bad: 'A x -> y > L B\nB x -> y ^ . A', tape: 'tape a b\nA a -> a > . A' };
+  const text = 'tape x\n  use ab  # the rows\nB y -> x < r A', p = parse(text, (name) => tables[name]);
+  assert.deepEqual(p.rows.map((r) => `${r.state} ${r.read} ${r.line}`), ['A x 2', 'B * 2', 'B y 3']);
+  assert.equal(text.slice(p.rows[0].from, p.rows[0].to), 'use ab');
+  assert.equal(stateName(p, p.start), 'A');
+  assert.deepEqual(uses('use ab # twice\nuse ab\n# use no\nuse cd\nuse x -> y > L z\nuse a/b'), ['ab', 'cd']);
+  assert.throws(() => parse('use ab'), /^Error: line 1: no table called "ab"$/);
+  assert.throws(() => parse('\nuse none', (name) => tables[name]), /line 2: no table called "none"/);
+  assert.throws(() => parse('use ../ab', (name) => tables[name]), /line 1: "use" takes the name of a table/);
+  assert.throws(() => parse('use ab cd', (name) => tables[name]), /line 1: "use" takes the name/);
+  assert.throws(() => parse('A y -> y - . halt\nuse bad', (name) => tables[name]), /^Error: line 2: table "bad", line 2: the move/);
+  assert.throws(() => parse('use tape', (name) => tables[name]), /line 1: table "tape", line 1: a row is/);
+  assert.throws(() => parse('use ab\nA x -> x - . halt', (name) => tables[name]), /lines 1 and 2: two rows for A reading x/);
+  // a state called use still has rows
+  assert.equal(parse('use a -> a > L use').states[0], 'use');
+}
 
 // the stepper: write, move, draw, change state; * keeps the symbol
 {
@@ -94,7 +115,17 @@ assert.deepEqual(run('tape 1 1 0\nA 1 -> 1 > S A').end, { kind: 'stuck', state: 
 
 // the examples
 const SPECTRE = 'LSLRLRRLRLRLSRLRLLR';
-assert.deepEqual(Object.keys(EXAMPLES), ['A ring', 'Spectre 57 with a lap counter', 'Spectre 57 from a call stack', 'Terdragon from a ternary counter', 'A word forwards, then backwards']);
+assert.deepEqual(Object.keys(EXAMPLES), ['A ring', 'Spectre 57 with a lap counter', 'Spectre 57 from a call stack', "Spectre 57 from a tile's address", 'Spectre 447: one more cell of address', 'Spectre 516: the combination on the tape', 'Terdragon from a ternary counter', 'A word forwards, then backwards']);
+{
+  // the address machines: the 57 is the Spectre 57, one more cell is the 447, and both close inside the page's caps
+  const m = run(EXAMPLES["Spectre 57 from a tile's address"]), deeper = run(EXAMPLES['Spectre 447: one more cell of address']);
+  const other = run(EXAMPLES['Spectre 516: the combination on the tape']);
+  for (const x of [m, deeper, other]) { assert.deepEqual(x.end, { kind: 'halt' }); assert.ok(x.path.closed); }
+  assert.ok((m.word + m.word).includes(SPECTRE.repeat(3)));
+  assert.deepEqual([m.hexagons, deeper.hexagons, other.hexagons], [57, 447, 516]);
+  const cells = (text) => text.match(/^tape .*$/m)[0].split(' ');
+  assert.equal(cells(EXAMPLES['Spectre 447: one more cell of address']).length - cells(EXAMPLES["Spectre 57 from a tile's address"]).length, 2);
+}
 {
   // six gentle left turns close a ring; one state; the counter is used up
   const m = run(EXAMPLES['A ring']);
@@ -307,4 +338,32 @@ assert.deepEqual(Object.keys(EXAMPLES), ['A ring', 'Spectre 57 with a lap counte
 }
 
 require('./tools/test.js');
-console.log('ok');
+
+// links: the plain form still opens; the short form is deflated, comes back the same, and is used when shorter
+(async () => {
+  const b64 = (s) => Buffer.from(s, 'utf8').toString('base64url');
+  for (const text of ['', 'A 0 -> 1 > L A\n', 'tape é ∎ 🙂\nA é -> ∎ > L A\n', ...Object.values(EXAMPLES)]) {
+    assert.equal(plain(text), b64(text));
+    assert.equal(await unpack(b64(text)), text);
+    const link = await pack(text);
+    assert.equal(await unpack(link), text);
+    assert.ok(link.length <= b64(text).length);
+    assert.match(link, /^~?[A-Za-z0-9_-]*$/);
+  }
+  assert.equal(await pack('A 0 -> 1 > L A\n'), b64('A 0 -> 1 > L A\n'));
+  const long = EXAMPLES['Spectre 57 from a call stack'], short = await pack(long);
+  assert.equal(short[0], '~');
+  assert.ok(short.length < 0.6 * b64(long).length);
+  // a program of a megabyte, more than one call's worth of characters
+  const big = 'A 0 -> 1 > L A   # a row\n'.repeat(40000);
+  assert.equal(await unpack(await pack(big)), big); assert.equal(await unpack(plain(big)), big);
+  // the address machine with its rows in the link, and with a line that names them
+  const address = require('./tools/address.js'), tile = { entry: 5, address: ['Psi.5', 'Psi.5', 'Phi.0', 'Pi.6', 'Gamma.0'] };
+  const whole = address.program(address.exitsOf('140000001'), tile);
+  assert.equal(plain(whole).length, 42924);
+  assert.ok((await pack(whole)).length < 7500);
+  assert.ok((await pack(EXAMPLES["Spectre 57 from a tile's address"])).length < 320);
+  await assert.rejects(unpack('~AAAA'));
+  await assert.rejects(unpack('!!'));
+  console.log('ok');
+})().catch((err) => { console.error(err); process.exit(1); });

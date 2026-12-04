@@ -15,6 +15,7 @@
   const MOVE = { '<': -1, '-': 0, '>': 1 };
   const NONE = 9;   // a row that draws nothing
   const CAPS = { steps: 5000000, hexagons: 3000000 };
+  const TABLE = /^[A-Za-z0-9_-]+$/;   // a name "use" can load
 
   /**
    * The machine a program describes:
@@ -24,21 +25,12 @@
    *              move: -1 0 1; draw: a turn or NONE; line; from, to: where the row is in the text }
    *   table    table[state * symbols.length + symbol] is the row that fires, or -1
    *   tape     the symbols the tape starts with; `head` is which of them the head starts on
+   * A line "use name" stands for the rows of the table `load(name)` returns, a text of rows and comments.
    * Throws with a line number on a mistake.
    */
-  function parse(text) {
+  function parse(text, load) {
     const rows = [], set = {};
-    let at = 0;
-    text.split('\n').forEach((raw, n) => {
-      const line = n + 1, code = raw.replace(/#.*/, ''), words = code.trim().split(/\s+/).filter(Boolean);
-      const from = at + code.search(/\S/), to = at + code.trimEnd().length;
-      at += raw.length + 1;
-      if (!words.length) return;
-      if (!words.includes('->') && ['start', 'tape', 'blank'].includes(words[0])) {
-        if (set[words[0]]) throw new Error(`lines ${set[words[0]].line} and ${line}: two "${words[0]}" lines`);
-        set[words[0]] = { words: words.slice(1), line };
-        return;
-      }
+    const row = (words, line, from, to) => {
       const [state, read, arrow, write, move, draw, next] = words;
       if (words.length !== 7 || arrow !== '->') throw new Error(`line ${line}: a row is "state symbol -> write move draw next"`);
       if (state === '*' || next === '*') throw new Error(`line ${line}: * is not a state`);
@@ -46,6 +38,31 @@
       if (!(move in MOVE)) throw new Error(`line ${line}: the move is < > or -, not "${move}"`);
       if (draw !== '.' && !(draw in TURN)) throw new Error(`line ${line}: the drawing is one of L l S r R or . for none, not "${draw}"`);
       rows.push({ state, read, write, next, move: MOVE[move], draw: draw === '.' ? NONE : TURN[draw], line, from, to });
+    };
+    const wordsOf = (raw) => raw.replace(/#.*/, '').trim().split(/\s+/).filter(Boolean);
+    let at = 0;
+    text.split('\n').forEach((raw, n) => {
+      const line = n + 1, code = raw.replace(/#.*/, ''), words = wordsOf(raw);
+      const from = at + code.search(/\S/), to = at + code.trimEnd().length;
+      at += raw.length + 1;
+      if (!words.length) return;
+      if (!words.includes('->') && words[0] === 'use') {
+        if (words.length !== 2 || !TABLE.test(words[1])) throw new Error(`line ${line}: "use" takes the name of a table, of letters, digits, - and _`);
+        const table = load && load(words[1]);
+        if (typeof table !== 'string') throw new Error(`line ${line}: no table called "${words[1]}"`);
+        // the table's rows count as this line's
+        table.split('\n').forEach((inner, k) => {
+          const w = wordsOf(inner);
+          try { if (w.length) row(w, line, from, to); } catch (err) { throw new Error(err.message.replace(/^line \d+/, `line ${line}: table "${words[1]}", line ${k + 1}`)); }
+        });
+        return;
+      }
+      if (!words.includes('->') && ['start', 'tape', 'blank'].includes(words[0])) {
+        if (set[words[0]]) throw new Error(`lines ${set[words[0]].line} and ${line}: two "${words[0]}" lines`);
+        set[words[0]] = { words: words.slice(1), line };
+        return;
+      }
+      row(words, line, from, to);
     });
     if (!rows.length) throw new Error('no rows');
 
@@ -91,6 +108,16 @@
     rows.forEach((r, i) => { if (r.x < 0) for (let x = 0; x < ns; x++) if (table[r.s * ns + x] < 0) table[r.s * ns + x] = i; });
 
     return { states: [...states.keys()], symbols: [...symbols.keys()], rows, table, start: states.get(start), halt, tape, head };
+  }
+
+  /** The names of the tables a program's "use" lines load. */
+  function uses(text) {
+    const out = [];
+    for (const raw of text.split('\n')) {
+      const words = raw.replace(/#.*/, '').trim().split(/\s+/);
+      if (words.length === 2 && words[0] === 'use' && TABLE.test(words[1]) && !out.includes(words[1])) out.push(words[1]);
+    }
+    return out;
   }
 
   const stateName = (prog, s) => (s === prog.halt ? 'halt' : prog.states[s]);
@@ -246,7 +273,7 @@
     return s;
   }
 
-  const api = { TURN, NONE, CAPS, parse, machine, stateName, walk, distinct, wordOf };
+  const api = { TURN, NONE, CAPS, parse, uses, machine, stateName, walk, distinct, wordOf };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.hexmachine = api;
 })(typeof self !== 'undefined' ? self : this);
