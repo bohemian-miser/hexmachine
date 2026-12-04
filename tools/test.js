@@ -43,6 +43,15 @@ for (const P of address.TYPES) for (let s = 0; s < 8; s++) if (address.child(P, 
 }
 assert.equal(address.tape({ entry: 5, address: ['Psi.0', 'Xi.5'] }), 'tape =>5 [>5] $ Psi.0 =0 Xi.5 =5');
 assert.deepEqual(address.addressOf('Gamma', '1.0.5'), ['Xi.5', 'Delta.0', 'Gamma.1']);
+// item 20 of A and item 0 of A2 are different cells
+{
+  const text = 'A = L*21\nA2 = R S\nmain = A A2 ~A2\'';
+  assert.equal(run(compile(text)).word, 'L'.repeat(21) + 'RS' + 'SR');
+  assert.equal(run(compile(text)).word, wordOf(read(text)));
+  assert.match(compile(text), /^ret A19 -> A20 - L ret$/m);
+  assert.match(compile(text), /^A2 \* -> A2\.0 - R ret$/m);
+  assert.match(compile(text), /^ret ~A2\.1' -> ~A2\.0' - R ret$/m);
+}
 // the example in ../examples.js is the compiler's
 {
   const text = EXAMPLES['Spectre 57 from a call stack'];

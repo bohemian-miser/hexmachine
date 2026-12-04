@@ -3,7 +3,8 @@
  *
  * A cell of the stack is one piece being drawn: its symbol names the piece, the item of it drawn last,
  * and the way the piece is being drawn. `B2` is item 2 of B forwards, `B2'` backwards, `~B2` mirrored,
- * `~B2'` both. The state `ret` reads the top of the stack, moves it on one item and either draws that
+ * `~B2'` both. A name that ends in a digit is set off from the item by a dot: item 20 of A is `A20`,
+ * item 0 of A2 is `A2.0`. The state `ret` reads the top of the stack, moves it on one item and either draws that
  * letter or steps right into the state that starts the piece the item names. Past a piece's last item
  * the cell is cleared and `ret` reads the one to its left. Left of the stack are the laps still to draw.
  *
@@ -11,7 +12,7 @@
  */
 const { read, SWAP } = require('./grammar.js');
 
-const tag = (name, mark, i = '') => `${mark & 2 ? '~' : ''}${name}${i}${mark & 1 ? "'" : ''}`;
+const tag = (name, mark, i = '') => `${mark & 2 ? '~' : ''}${name}${i !== '' && /\d$/.test(name) ? '.' : ''}${i}${mark & 1 ? "'" : ''}`;
 
 /** The machine for a breakdown, under `title` as comment lines. A `main` that is one piece n times becomes n laps of it. */
 function compile(text, title) {
